@@ -4,13 +4,12 @@
   <title>ByteHunt Dashboard</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Extra CSS for solved challenges */
+    /* Solved challenge styling */
     .solved {
       background-color: #222 !important;
       opacity: 0.7;
       position: relative;
     }
-
     .solved::after {
       content: "Solved!";
       color: #0f0;
@@ -28,7 +27,6 @@
 <p id="welcome"></p>
 <p id="score"></p>
 
-<!-- Challenges -->
 <div id="challengesContainer">
   <div class="challenge" id="challenge-web1">
     <h3>Web Challenge 1 - 100 pts</h3>
@@ -69,6 +67,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 import { getFirestore, doc, getDoc, updateDoc, arrayUnion, increment, collection, getDocs, runTransaction } 
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
+// Firebase Config
 const firebaseConfig = {
   apiKey: "AIzaSyBfGZAL25iT1_96HhmitFHebJiC-UXMx3g",
   authDomain: "bytehunt-5c6be.firebaseapp.com",
@@ -84,10 +83,17 @@ const db = getFirestore(app);
 
 let currentUser;
 
-// Check login
+// ----------------------------
+// 🔒 Auth check: only show dashboard if logged in
+// ----------------------------
 onAuthStateChanged(auth, async (user) => {
-  if (!user) window.location.href = "login.html";
+  if (!user) {
+    // Not logged in → redirect immediately
+    window.location.href = "login.html";
+    return;
+  }
 
+  // Logged in → fetch user data
   currentUser = user;
   document.getElementById("welcome").innerText = "Logged in as: " + user.email;
 
@@ -95,13 +101,16 @@ onAuthStateChanged(auth, async (user) => {
   const data = docSnap.data();
   document.getElementById("score").innerText = "Score: " + data.score;
 
-  // Update solved challenges UI
+  // Update UI for solved challenges
   updateSolvedChallengesUI(data.solvedChallenges);
 
+  // Load leaderboard
   loadLeaderboard();
 });
 
-// Update UI for solved challenges
+// ----------------------------
+// Update solved challenges UI
+// ----------------------------
 function updateSolvedChallengesUI(solved) {
   solved.forEach(ch => {
     const el = document.getElementById(`challenge-${ch}`);
@@ -113,7 +122,9 @@ function updateSolvedChallengesUI(solved) {
   });
 }
 
+// ----------------------------
 // Load leaderboard
+// ----------------------------
 async function loadLeaderboard() {
   const querySnapshot = await getDocs(collection(db, "users"));
   let users = [];
@@ -125,7 +136,9 @@ async function loadLeaderboard() {
   document.getElementById("leaderboard").innerHTML = html;
 }
 
+// ----------------------------
 // Submit flag (generic for all challenges)
+// ----------------------------
 window.submitFlag = async function(challengeId, correctFlag, points, inputId) {
   const input = document.getElementById(inputId).value;
   if (input !== correctFlag) {
@@ -151,7 +164,7 @@ window.submitFlag = async function(challengeId, correctFlag, points, inputId) {
     });
 
     alert(`Correct! +${points} pts`);
-    // update UI instantly
+    // Update UI instantly
     const el = document.getElementById(`challenge-${challengeId}`);
     if (el) {
       el.classList.add("solved");
@@ -164,7 +177,9 @@ window.submitFlag = async function(challengeId, correctFlag, points, inputId) {
   }
 };
 
+// ----------------------------
 // Logout
+// ----------------------------
 window.logout = function() {
   signOut(auth).then(() => { window.location.href = "index.html"; });
 };
