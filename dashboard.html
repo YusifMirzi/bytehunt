@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ByteHunt Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Extra CSS for solved challenges */
+    .solved {
+      background-color: #222 !important;
+      opacity: 0.7;
+      position: relative;
+    }
+
+    .solved::after {
+      content: "Solved!";
+      color: #0f0;
+      font-weight: bold;
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>ByteHunt Dashboard 🔥</h1>
+<p id="welcome"></p>
+<p id="score"></p>
+
+<!-- Challenges -->
+<div id="challengesContainer">
+  <div class="challenge" id="challenge-web1">
+    <h3>Web Challenge 1 - 100 pts</h3>
+    <p>Find the hidden admin access.</p>
+    <a href="challenges/web1.html" target="_blank">Open Challenge</a>
+    <br><br>
+    <input type="text" id="flagInput1" placeholder="Enter flag">
+    <button onclick="submitFlag('web1', 'flag{admin_access_granted}', 100, 'flagInput1')">Submit</button>
+  </div>
+
+  <div class="challenge" id="challenge-web2">
+    <h3>Web Challenge 2 - 150 pts</h3>
+    <p>Can you find the hidden key in the code? 🕵️‍♂️</p>
+    <a href="challenges/web2.html" target="_blank">Open Challenge</a>
+    <br><br>
+    <input type="text" id="flagInput2" placeholder="Enter flag">
+    <button onclick="submitFlag('web2', 'flag{console_is_powerful}', 150, 'flagInput2')">Submit</button>
+  </div>
+
+  <div class="challenge" id="challenge-web3">
+    <h3>Web Challenge 3 - 200 pts</h3>
+    <p>The flag is hidden. Can you decode it? 🧩</p>
+    <a href="challenges/web3.html" target="_blank">Open Challenge</a>
+    <br><br>
+    <input type="text" id="flagInput3" placeholder="Enter flag">
+    <button onclick="submitFlag('web3', 'flag{code_me_splashing_is_fun}', 200, 'flagInput3')">Submit</button>
+  </div>
+</div>
+
+<h3>Leaderboard</h3>
+<div id="leaderboard"></div>
+
+<button onclick="logout()">Logout</button>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, updateDoc, arrayUnion, increment, collection, getDocs, runTransaction } 
+from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBfGZAL25iT1_96HhmitFHebJiC-UXMx3g",
+  authDomain: "bytehunt-5c6be.firebaseapp.com",
+  projectId: "bytehunt-5c6be",
+  storageBucket: "bytehunt-5c6be.firebasestorage.app",
+  messagingSenderId: "544091100170",
+  appId: "1:544091100170:web:12b6a64fd915b137afbbf3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser;
+
+// Check login
+onAuthStateChanged(auth, async (user) => {
+  if (!user) window.location.href = "login.html";
+
+  currentUser = user;
+  document.getElementById("welcome").innerText = "Logged in as: " + user.email;
+
+  const docSnap = await getDoc(doc(db, "users", user.uid));
+  const data = docSnap.data();
+  document.getElementById("score").innerText = "Score: " + data.score;
+
+  // Update solved challenges UI
+  updateSolvedChallengesUI(data.solvedChallenges);
+
+  loadLeaderboard();
+});
+
+// Update UI for solved challenges
+function updateSolvedChallengesUI(solved) {
+  solved.forEach(ch => {
+    const el = document.getElementById(`challenge-${ch}`);
+    if (el) {
+      el.classList.add("solved");
+      const inputs = el.querySelectorAll("input, button");
+      inputs.forEach(i => i.disabled = true);
+    }
+  });
+}
+
+// Load leaderboard
+async function loadLeaderboard() {
+  const querySnapshot = await getDocs(collection(db, "users"));
+  let users = [];
+  querySnapshot.forEach((doc) => users.push(doc.data()));
+  users.sort((a, b) => b.score - a.score);
+
+  let html = "";
+  users.forEach(u => html += `<p>${u.email} — ${u.score} pts</p>`);
+  document.getElementById("leaderboard").innerHTML = html;
+}
+
+// Submit flag (generic for all challenges)
+window.submitFlag = async function(challengeId, correctFlag, points, inputId) {
+  const input = document.getElementById(inputId).value;
+  if (input !== correctFlag) {
+    alert("Wrong flag!");
+    return;
+  }
+
+  const userRef = doc(db, "users", currentUser.uid);
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const userSnap = await transaction.get(userRef);
+      const userData = userSnap.data();
+
+      if (userData.solvedChallenges.includes(challengeId)) {
+        throw "Already solved!";
+      }
+
+      transaction.update(userRef, {
+        score: increment(points),
+        solvedChallenges: arrayUnion(challengeId)
+      });
+    });
+
+    alert(`Correct! +${points} pts`);
+    // update UI instantly
+    const el = document.getElementById(`challenge-${challengeId}`);
+    if (el) {
+      el.classList.add("solved");
+      const inputs = el.querySelectorAll("input, button");
+      inputs.forEach(i => i.disabled = true);
+    }
+    location.reload();
+  } catch (err) {
+    alert(err);
+  }
+};
+
+// Logout
+window.logout = function() {
+  signOut(auth).then(() => { window.location.href = "index.html"; });
+};
+</script>
+
+</body>
+</html>
